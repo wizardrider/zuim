@@ -1,0 +1,57 @@
+name: G0 matched Qwen Q8 native audit
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/g0-matched-qwen-audit.yml'
+      - 'scripts/g0_matched_qwen.py'
+      - 'datasets/g0_matched_qwen.jsonl'
+permissions:
+  contents: read
+concurrency:
+  group: g0-matched-qwen-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  domain:
+    if: github.repository == 'wizardrider/zuim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/g0-matched-qwen-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      CUDA_VISIBLE_DEVICES: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install 'huggingface-hub==1.33.0'
+          curl --fail --location --max-time 120 -o /tmp/llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13501/llama-b13501-bin-ubuntu-x64.tar.gz
+          echo '992741bbf35f20319515fa5d269d194157ae29213f2e7c9a87d64d4cfcafccf9  /tmp/llama.tar.gz' | sha256sum -c -
+          mkdir /tmp/llama-native
+          tar -xzf /tmp/llama.tar.gz -C /tmp/llama-native
+          lscpu
+      - run: |
+          SERVER="$(find /tmp/llama-native -name llama-server -type f | head -1)"
+          if [ -z "$SERVER" ]; then SERVER="$(find /tmp/llama-native -name llama -type f | head -1)"; fi
+          test -n "$SERVER"
+          export LD_LIBRARY_PATH="$(dirname "$SERVER"):${LD_LIBRARY_PATH:-}"
+          python -m py_compile scripts/g0_matched_qwen.py
+          # Sequential execution in the same job and VM; each model gets a fresh process.
+          for MODEL in qwen25 qwen35; do
+            python scripts/g0_matched_qwen.py "$MODEL" "$SERVER" | tee "$MODEL-report.jsonl"
+            grep -Ei 'buffer size|model size|model params|n_ctx|n_batch|n_ubatch|file type|model type|mmproj' "$MODEL-generation.log" | head -100 || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-qwen-audit
+          path: |
+            *-report.jsonl
+            *-generation.log
+            *-embedding.log
+          retention-days: 7
