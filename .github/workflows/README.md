@@ -1,0 +1,3 @@
+Reference CI runs only unit checks and installs dependencies; it does not train foundation weights, publish releases, or deploy. Before remote activation review immutable action pins, dependency hashes, runner policy and account budgets. Training workflows intentionally disabled until license, provenance, compute and checkpoint gates pass. No private datasets or credentials in public workflows.
+
+Cross-language smoke checks can be run with `python scripts/test_interop.py` after installing PHP, Java, Go, Node.js and TypeScript. The current reference CI runs Python tests only; remote cross-language CI is not activated.

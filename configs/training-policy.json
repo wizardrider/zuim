@@ -1,0 +1,15 @@
+{
+  "status": "proposed_disabled",
+  "enabled": false,
+  "manual_dispatch_only": true,
+  "public_safe_data_only": true,
+  "max_parallel_training_jobs": 1,
+  "initial_job_timeout_minutes": 30,
+  "paid_compute_allowed": false,
+  "external_api_allowed": false,
+  "publish_automatically": false,
+  "requires_license_clearance": true,
+  "requires_checkpoint_integrity": true,
+  "requires_owner_release_approval": true,
+  "runner_policy_review_ref": null
+}

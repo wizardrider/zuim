@@ -1,0 +1,1 @@
+Native CPU runtime is not implemented. Qualification spike: expose the same shared hidden states and generation path, verify parity, then measure complete service peak cgroup RAM at 512/2048/4096 tokens. Do not assume stock GGUF runtimes support custom heads or claim 1 GiB qualification from file size.

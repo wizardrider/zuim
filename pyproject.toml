@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zuim"
+version = "0.0.2"
+description = "Zipt Universal Intelligence Model — experimental shared-backbone reference"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.5,<3"]
+
+[project.optional-dependencies]
+foundation = ["transformers>=5,<6", "safetensors>=0.4,<1"]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+zuim = "zuim.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
