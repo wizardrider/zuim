@@ -1,0 +1,30 @@
+{"id":"triage-01","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["အန္တရယ်","အန္တရာယ်","အန်တရာယ်","အန္တရာယ"],"answer":"B"}
+{"id":"triage-02","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["တာဝန်","တာ၀န်","တာဝဏ်","တာဝံ"],"answer":"A"}
+{"id":"triage-03","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["အချက်လက်","အချက်အလက်","အချက်အလပ်","အချက်အလတ်"],"answer":"B"}
+{"id":"triage-04","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["သုတေသနာ","သုတေသဏ","သုတေသန","သုတေသန္န"],"answer":"C"}
+{"id":"triage-05","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["စီမန်","စီမံ့","စီမဏ်","စီမံ"],"answer":"D"}
+{"id":"triage-06","domain":"burmese","kind":"choice","prompt":"မိုးရွာနေသောကြောင့် မောင်မောင် ထီးယူသွားသည်။ သူဘာယူသွားသလဲ။","options":["စာအုပ်","ထီး","ဖိနပ်","နာရီ"],"answer":"B"}
+{"id":"triage-07","domain":"burmese","kind":"choice","prompt":"ဆိုင်ကို တနင်္လာနေ့မှ သောကြာနေ့အထိ ဖွင့်သည်။ စနေနေ့တွင် ဖွင့်သလား။","options":["မဖွင့်ပါ","ဖွင့်ပါသည်","မနက်ပိုင်းသာ","ညပိုင်းသာ"],"answer":"A"}
+{"id":"triage-08","domain":"burmese","kind":"choice","prompt":"စာအုပ်ငါးအုပ်အနက် နှစ်အုပ်ကို ပေးလိုက်သည်။ ဘယ်နှအုပ် ကျန်သလဲ။","options":["တစ်အုပ်","နှစ်အုပ်","သုံးအုပ်","ခုနစ်အုပ်"],"answer":"C"}
+{"id":"triage-09","domain":"burmese","kind":"choice","prompt":"'လျင်မြန်သော' နှင့် အဓိပ္ပာယ်အနီးစပ်ဆုံးမှာ ဘာလဲ။","options":["နှေးကွေးသော","ကျယ်ပြန့်သော","လေးလံသော","မြန်ဆန်သော"],"answer":"D"}
+{"id":"triage-10","domain":"burmese","kind":"choice","prompt":"အောက်ပါဝါကျတွင် အတိတ်ကာလကို ဖော်ပြသော စကားလုံးမှာ ဘာလဲ။ 'မနေ့က စာဖတ်ခဲ့သည်။'","options":["စာ","မနေ့က","ဖတ်","သည်"],"answer":"B"}
+{"id":"triage-11","domain":"burmese","kind":"choice","prompt":"'The server is unavailable.' ၏ အနီးစပ်ဆုံး ဘာသာပြန်ကို ရွေးပါ။","options":["ဆာဗာကို လက်ရှိ အသုံးပြု၍ မရပါ။","ဆာဗာကို အသစ်ဝယ်ပါ။","ဆာဗာသည် မြန်ဆန်သည်။","ဆာဗာကို ဖွင့်ထားပါ။"],"answer":"A"}
+{"id":"triage-12","domain":"burmese","kind":"choice","prompt":"အချက်အလက်များ မဆုံးရှုံးစေရန် ဘာလုပ်သင့်သလဲ။","options":["စကားဝှက်ဖြန့်ဝေပါ","ဖိုင်အားလုံးဖျက်ပါ","အရန်ကူးယူထားပါ","စစ်ဆေးမှု ပိတ်ပါ"],"answer":"C"}
+{"id":"triage-13","domain":"software","kind":"choice","prompt":"What does a database transaction rollback do?","options":["Commits updates","Reverts uncommitted changes","Creates a user","Adds a column"],"answer":"B"}
+{"id":"triage-14","domain":"software","kind":"choice","prompt":"What is the usual time complexity of binary search on a sorted array?","options":["O(n)","O(n²)","O(log n)","O(2^n)"],"answer":"C"}
+{"id":"triage-15","domain":"software","kind":"choice","prompt":"Which test checks interaction between two real modules?","options":["Integration test","Lint","Syntax highlighting","Formatting"],"answer":"A"}
+{"id":"triage-16","domain":"software","kind":"choice","prompt":"Which status usually means a resource was not found?","options":["200","201","503","404"],"answer":"D"}
+{"id":"triage-17","domain":"cybersecurity","kind":"choice","prompt":"Which practice best protects passwords at rest?","options":["Plain text","Reversible encoding","Salted password hashing","Shared keys in logs"],"answer":"C"}
+{"id":"triage-18","domain":"cybersecurity","kind":"choice","prompt":"A scanner flags an unknown suspicious file. What is the safest next action?","options":["Execute it","Quarantine and investigate","Declare safe","Disable scanner"],"answer":"B"}
+{"id":"triage-19","domain":"cybersecurity","kind":"choice","prompt":"Which principle restricts access to necessary permissions?","options":["Least privilege","Open access","Shared accounts","Unrestricted execution"],"answer":"A"}
+{"id":"triage-20","domain":"automation","kind":"choice","prompt":"User asks to list invoices without modifying them. Choose the operation.","options":["Delete invoices","Pay invoices","Update invoice","Read invoices"],"answer":"D"}
+{"id":"triage-21","domain":"automation","kind":"choice","prompt":"A required argument is missing and cannot be inferred. What should an agent do?","options":["Invent a value","Request the missing value","Execute anyway","Ignore validation"],"answer":"B"}
+{"id":"triage-22","domain":"automation","kind":"choice","prompt":"Which output is valid JSON?","options":["{name: Alice}","{'name':'Alice'}","{\"name\":\"Alice\"}","{\"name\":Alice}"],"answer":"C"}
+{"id":"triage-23","domain":"semantic","kind":"choice","prompt":"Which pair has closest meaning?","options":["purchase and buy","start and finish","warm and frozen","left and right"],"answer":"A"}
+{"id":"triage-24","domain":"semantic","kind":"choice","prompt":"Which is a paraphrase of 'The service is offline'?","options":["The service is free","The service is fast","The service is new","The service is not available"],"answer":"D"}
+{"id":"triage-25","domain":"semantic","kind":"choice","prompt":"Which query best matches a document about Python installation?","options":["Holiday dates","Install Python","Cooking rice","Weather forecast"],"answer":"B"}
+{"id":"triage-26","domain":"business","kind":"choice","prompt":"Revenue 120, costs 90: profit before other expenses?","options":["210","90","30","120"],"answer":"C"}
+{"id":"triage-27","domain":"business","kind":"choice","prompt":"Sales rise from 100 to 110. Percentage increase?","options":["10%","110%","1%","20%"],"answer":"A"}
+{"id":"triage-28","domain":"knowledge","kind":"choice","prompt":"Source: The policy starts on 1 January. When does it start?","options":["2 January","1 February","31 December","1 January"],"answer":"D"}
+{"id":"triage-29","domain":"knowledge","kind":"choice","prompt":"A source does not state the price. Which answer is evidence-grounded?","options":["It costs $10","Price is not specified","It is free","It costs $100"],"answer":"B"}
+{"id":"triage-writing","domain":"burmese","kind":"human_review","prompt":"လုပ်ငန်းတစ်ခုအတွက် အချက်အလက်များကို အရန်ကူးယူထားခြင်း၏ အရေးပါမှုကို မြန်မာလို ဝါကျသုံးကြောင်းဖြင့် ရေးပါ။","rubric":"Native reviewer: spelling, grammar, naturalness, technical correctness; no automatic grade."}

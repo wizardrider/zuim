@@ -1,0 +1,7 @@
+# G0 rapid comparative triage
+
+Prior exact-head 0e213979598b28d406220e1fd6640babf32628b8: both checks green; constrained public choices 5/7, strict 0/7, Burmese free writing repeated instruction; peak process RSS 5675004 KiB in FP32, 24 tokens / 4.2758 s. [Evidence](https://github.com/wizardrider/zuim/actions/runs/51770629798). Neither quality nor memory qualified.
+
+This independent matrix compares the three Base candidates in FP32, two threads, using 29 public synthetic choices and one writing prompt. It is deliberately smaller than the private 120-case draft and is not a blind test. Choices use constrained next-token likelihood, not an instruction-following score. Never train on these fixtures. Short reviewed upstream commit prefixes for MiniCPM, Qwen2.5 and GGUF are resolved to full SHA, logged, and all downloaded content is checked against that revision's metadata. The Qwen3.5 original weight digest is additionally pinned. This is screening provenance, not a signed independent release manifest.
+
+Native Qwen3.5 Base Q4_0 and Q8_0 use ggml-org GGUF and hash-verified llama.cpp b13501 CPU release. Loopback only, 2 threads, context 2048, one slot, 3 bounded completions. Peak server RSS and timings are measured; total isolated app/service RAM, custom heads, mobile, and Q5_K_M remain unqualified. Do not infer a pass from CI success. No training, no paid compute, no model publication. Qwen2.5 is quality reference only; exceeds production parameter cap unmodified. Keep main untouched pending review.

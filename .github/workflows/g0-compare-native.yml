@@ -1,0 +1,74 @@
+name: G0 comparative and native CPU triage
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/g0-compare-native.yml'
+      - 'scripts/g0_compare.py'
+      - 'scripts/g0_native.py'
+      - 'datasets/g0_public_triage.jsonl'
+permissions:
+  contents: read
+concurrency:
+  group: g0-compare-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.repository == 'wizardrider/zuim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/g0-base-screening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [qwen35, minicpm, qwen25]
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      CUDA_VISIBLE_DEVICES: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.9.1'
+          python -m pip install 'transformers==5.15.0' 'huggingface-hub==1.33.0' 'safetensors==0.8.0'
+          python -m pip install --no-deps -e .
+          lscpu
+      - run: python scripts/g0_compare.py "${{ matrix.candidate }}" "$RUNNER_TEMP/model"
+  native:
+    if: github.repository == 'wizardrider/zuim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/g0-base-screening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        quant: [Q4_0, Q8_0]
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      CUDA_VISIBLE_DEVICES: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install 'huggingface-hub==1.33.0'
+          curl --fail --location --max-time 120 -o /tmp/llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13501/llama-b13501-bin-ubuntu-x64.tar.gz
+          echo '992741bbf35f20319515fa5d269d194157ae29213f2e7c9a87d64d4cfcafccf9  /tmp/llama.tar.gz' | sha256sum -c -
+          mkdir /tmp/llama-native
+          tar -xzf /tmp/llama.tar.gz -C /tmp/llama-native
+          lscpu
+      - run: |
+          SERVER="$(find /tmp/llama-native -name llama-server -type f | head -1)"
+          if [ -z "$SERVER" ]; then SERVER="$(find /tmp/llama-native -name llama -type f | head -1)"; fi
+          test -n "$SERVER"
+          export LD_LIBRARY_PATH="$(dirname "$SERVER"):${LD_LIBRARY_PATH:-}"
+          python scripts/g0_native.py "${{ matrix.quant }}" "$SERVER" || { test ! -f native-server.log || tail -100 native-server.log; exit 1; }
