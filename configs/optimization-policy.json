@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "status": "experimental_unqualified",
+  "max_total_parameters": 1500000000,
+  "max_total_inference_ram_bytes": 2147483648,
+  "preferred_total_inference_ram_bytes": 1073741824,
+  "foundation": "Qwen/Qwen3.5-0.8B",
+  "foundation_revision": null,
+  "text_only": true,
+  "preserve_core_layers": true,
+  "baseline_vocab": 248320,
+  "hidden_size": 1024,
+  "vocab_candidates": [
+    248320,
+    128000,
+    96000,
+    80000
+  ],
+  "vocab_pruning_enabled": false,
+  "quantization_candidates": [
+    "Q8_0",
+    "Q6_K",
+    "Q5_K_M",
+    "Q4_K_M"
+  ],
+  "reference_quantization": "Q8_0",
+  "semantic_dimensions": [
+    256,
+    384,
+    512
+  ],
+  "single_inference_default": true,
+  "training_enabled": false,
+  "paid_compute_allowed": false,
+  "automatic_weight_publication": false
+}
