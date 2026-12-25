@@ -135,47 +135,81 @@ def train(root,cache,report,precision):
     params=[p for p in model.parameters() if p.requires_grad]
     initial=[p.detach().clone() for p in params]
     optim=torch.optim.AdamW(params,lr=5e-5,weight_decay=0)
-    scaler=torch.amp.GradScaler("cuda",enabled=precision=="fp16",init_scale=128.0)
+    # Use conservative FP16 scaling and bounded same-row recovery. A failed
+    # gradient attempt must never reach optimizer.step or count as an update.
+    def new_scaler(scale):
+        return torch.amp.GradScaler("cuda",enabled=precision=="fp16",init_scale=scale,
+                                   growth_interval=2000)
+    scaler=new_scaler(16.0)
+    named_params=[(name,p) for name,p in model.named_parameters() if p.requires_grad]
     random.Random(42).shuffle(rows)
     torch.cuda.synchronize()
     start=time.monotonic()
     steps=tokens=supervised_tokens=kd_steps=0
+    attempts=attempted_tokens=overflow_retries=0
     model.train()
     for row in rows:
-        if time.monotonic()-start>900: break
-        tick=time.monotonic()
-        optim.zero_grad(set_to_none=True)
-        with torch.autocast("cuda",dtype=dtype,enabled=precision!="fp32"):
-            sft,n,t=supervised(model,tok,row,torch)
-        if not torch.isfinite(sft): raise ValueError("Nonfinite SFT loss")
-        sft_value=float(sft.detach())
-        scaler.scale(sft).backward()
-        del sft
-        p=payload["targets"].get(row["id"],{}).get("target")
-        rank_value=None
-        if p is not None:
+        for attempt in range(3 if precision=="fp16" else 1):
+            if time.monotonic()-start>900:
+                raise RuntimeError("Training time budget exceeded")
+            tick=time.monotonic()
+            attempts+=1
+            optim.zero_grad(set_to_none=True)
+            scale=float(scaler.get_scale())
             with torch.autocast("cuda",dtype=dtype,enabled=precision!="fp32"):
-                good,_,ng=raw_score(model,tok,row["good"],torch)
-                bad,_,nb=raw_score(model,tok,row["bad"],torch)
-                rank=preference_loss(good,bad,p)
-                loss=.3*rank
-            if not torch.isfinite(loss): raise ValueError("Nonfinite KD loss")
-            rank_value=float(rank.detach())
-            scaler.scale(loss).backward()
-            del loss,rank,good,bad
-            n+=ng+nb
-            kd_steps+=1
-        scaler.unscale_(optim)
-        if any(p.grad is None or not torch.isfinite(p.grad).all() for p in params):
-            raise ValueError("Invalid gradients; rerun FP32 if mixed precision fails")
-        norm=torch.nn.utils.clip_grad_norm_(params,1.0,error_if_nonfinite=True)
-        scaler.step(optim)
-        scaler.update()
-        torch.cuda.synchronize()
-        steps+=1
-        tokens+=n
-        supervised_tokens+=t
-        print(json.dumps(dict(step=steps,id=row["id"],sft_loss=sft_value,rank_loss=rank_value,gradient_norm=float(norm),processed_tokens=n,seconds=time.monotonic()-tick)),flush=True)
+                sft,n,t=supervised(model,tok,row,torch)
+            if not torch.isfinite(sft):
+                raise ValueError(f"Nonfinite SFT forward loss at {row['id']}, scale={scale}")
+            sft_value=float(sft.detach())
+            scaler.scale(sft).backward()
+            del sft
+            p=payload["targets"].get(row["id"],{}).get("target")
+            rank_value=None
+            if p is not None:
+                with torch.autocast("cuda",dtype=dtype,enabled=precision!="fp32"):
+                    good,_,ng=raw_score(model,tok,row["good"],torch)
+                    bad,_,nb=raw_score(model,tok,row["bad"],torch)
+                    rank=preference_loss(good,bad,p)
+                    loss=.3*rank
+                if not torch.isfinite(loss):
+                    raise ValueError(f"Nonfinite KD forward loss at {row['id']}, scale={scale}")
+                rank_value=float(rank.detach())
+                scaler.scale(loss).backward()
+                del loss,rank,good,bad
+                n+=ng+nb
+            attempted_tokens+=n
+            scaler.unscale_(optim)
+            missing=[name for name,p in named_params if p.grad is None]
+            nonfinite=[name for name,p in named_params
+                       if p.grad is not None and not torch.isfinite(p.grad).all()]
+            if missing or nonfinite:
+                print(json.dumps(dict(event="gradient_rejected",id=row["id"],
+                    attempt=attempt+1,scale=scale,missing_count=len(missing),
+                    nonfinite_count=len(nonfinite),missing=missing[:8],
+                    nonfinite=nonfinite[:8],sft_loss=sft_value,
+                    rank_loss=rank_value)),flush=True)
+                optim.zero_grad(set_to_none=True)
+                if missing:
+                    raise ValueError("Missing gradients; inspect graph connectivity")
+                if precision!="fp16" or attempt==2 or scale<=1.0:
+                    raise ValueError("Nonfinite gradients at recovery limit; no optimizer update")
+                # Discard the entire failed accumulation and scaler state.
+                # Retry the same row with lower scale, no weight/optimizer update.
+                overflow_retries+=1
+                scaler=new_scaler(max(1.0,scale/4.0))
+                continue
+            norm=torch.nn.utils.clip_grad_norm_(params,1.0,error_if_nonfinite=True)
+            scaler.step(optim)
+            scaler.update()
+            torch.cuda.synchronize()
+            steps+=1
+            tokens+=n
+            supervised_tokens+=t
+            kd_steps+=int(p is not None)
+            print(json.dumps(dict(step=steps,id=row["id"],sft_loss=sft_value,
+                rank_loss=rank_value,gradient_norm=float(norm),processed_tokens=n,
+                scale=scale,attempt=attempt+1,seconds=time.monotonic()-tick)),flush=True)
+            break
     elapsed=time.monotonic()-start
     changed=sum(int(not torch.equal(a.detach(),b)) for a,b in zip(params,initial))
     if steps!=len(rows) or not changed or not kd_steps:
@@ -184,6 +218,7 @@ def train(root,cache,report,precision):
     result=dict(status="cuda_calibration_only",gpu=torch.cuda.get_device_name(0),torch=torch.__version__,cuda=torch.version.cuda,
         precision=precision,model=name,revision=rev,trainable_adapter_parameters=count,changed_adapter_tensors=changed,steps=steps,teacher_steps=kd_steps,
         processed_training_tokens=tokens,supervised_target_tokens=supervised_tokens,train_seconds=elapsed,processed_tokens_per_second=tokens/elapsed,
+        attempted_training_tokens=attempted_tokens,training_attempts=attempts,overflow_retries=overflow_retries,final_loss_scale=float(scaler.get_scale()),
         peak_cuda_allocated_bytes=torch.cuda.max_memory_allocated(),peak_cuda_reserved_bytes=torch.cuda.max_memory_reserved(),
         gpu_total_memory_bytes=torch.cuda.get_device_properties(0).total_memory,peak_host_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         data_sha256=sha(DATA),dev_sha256=sha(DEV),before=before,after=after,quality_qualified=False,memory_qualified=False,weights_published=False)
