@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "status": "proposed_disabled",
+  "training_enabled": false,
+  "teacher_download_enabled": false,
+  "external_api_allowed": false,
+  "paid_compute_allowed": false,
+  "automatic_publication": false,
+  "remote_fallback_enabled": false,
+  "baseline": {
+    "preserve_original_tokenizer": true,
+    "max_total_parameters": 1500000000,
+    "max_total_inference_ram_bytes": 2147483648,
+    "preferred_total_inference_ram_bytes": 1073741824,
+    "require_sustained_memory_evidence": true
+  },
+  "ordered_gates": [
+    "native_baseline_stability",
+    "task_specific_teacher_and_data_rights",
+    "burmese_and_business_adaptation_with_retention",
+    "other_domain_and_head_refinement",
+    "vocabulary_recovery_experiment",
+    "export_and_release_qualification"
+  ],
+  "teacher_candidates": {
+    "generation": [
+      "Qwen4-35B-A3B (unverified candidate label)"
+    ],
+    "retrieval": [
+      "aisingapore/SEA-LION-ModernBERT-Embedding-300M",
+      "Qwen/Qwen3-Embedding-0.6B"
+    ]
+  },
+  "require_immutable_teacher_revision": true,
+  "require_output_use_permission": true,
+  "require_independent_evaluation": true
+}
