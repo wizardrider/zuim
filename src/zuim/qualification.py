@@ -15,7 +15,7 @@ import resource
 import sys
 import time
 
-CANDIDATE = "Qwen/Qwen3.5-0.8B"
+CANDIDATE = "Qwen/Qwen3.5-0.8B-Base"
 MAX_FILES = 128
 MAX_BYTES = 8 * 1024**3
 SHA256 = re.compile(r"[0-9a-f]{64}")

@@ -1,8 +1,8 @@
 # Foundation qualification (M1)
 
-The approved candidate is Qwen/Qwen3.5-0.8B. Its published architecture is multimodal and has a separate text configuration; generic causal-LM loading is not assumed to work against the original full checkpoint.
+The preferred research candidate, subject to qualification, is Qwen/Qwen3.5-0.8B-Base. Its published architecture is multimodal and has a separate text configuration; generic causal-LM loading is not assumed to work against the original full checkpoint.
 
-References: [official model card](https://huggingface.co/Qwen/Qwen3.5-0.8B) and [Transformers model documentation](https://huggingface.co/docs/transformers/model_doc/qwen3_5).
+References: [official model card](https://huggingface.co/Qwen/Qwen3.5-0.8B-Base) and [Transformers model documentation](https://huggingface.co/docs/transformers/model_doc/qwen3_5).
 
 ## Offline first
 
@@ -25,3 +25,7 @@ The real probe attempts CPU float32 load, rejects loading diagnostics, checks fi
 - No automated download, scheduled compute or publication is enabled here.
 
 Reference tests use synthetic files and verify integrity rejection; they do not instantiate the real model.
+
+## G0 development screening
+
+See [screening instructions](g0-screening.md). The existing smoke probe remains separate from the development score and native-runtime measurements.

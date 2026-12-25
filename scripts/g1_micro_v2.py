@@ -1,0 +1,172 @@
+"""V2: objective-matched preference learning and optional feature alignment.
+
+Bounded public synthetic micro experiment, not quality or release qualification.
+"""
+import argparse
+import json
+import random
+import resource
+import time
+from pathlib import Path
+from g1_micro_adaptation import load, read, sha, evaluate, MODELS
+from g0_burmese_teachers import assess
+from zuim.micro_pilot import inject_ffn_lora,teacher_target
+from zuim.micro_v2 import pooled,feature_alignment,preference_loss
+
+DATA=Path("datasets/g1_micro_v2_train.jsonl")
+DEV=Path("datasets/g1_micro_v2_dev.jsonl")
+OLD=Path("datasets/g0_burmese_teacher_pairs.jsonl")
+WRITING=[
+    "မြန်မာလို ဝါကျနှစ်ကြောင်းဖြင့် ရှင်းပြပါ။ ဆော့ဖ်ဝဲစမ်းသပ်မှု ဘာကြောင့် အရေးကြီးသလဲ။",
+    "လုပ်ငန်းတွင် သတင်းအချက်အလက်မှန်ကန်မှုကို စစ်ဆေးခြင်း၏ အကျိုးကျေးဇူးကို မြန်မာလို ရေးပါ။",
+    "ဘာသာပြန်ပါ။ The service should report errors without revealing private information."
+]
+
+def teacher_cache(root,cache):
+    import torch
+    tok,model,name,rev=load("sea300",root)
+    model.eval()
+    targets={}
+    start=time.monotonic()
+    for row in read(DATA):
+        if row["kind"]!="pair": continue
+        a=assess(row["good"],tok,model,True,torch)
+        b=assess(row["bad"],tok,model,True,torch)
+        p=teacher_target(a["logp_per_char"],b["logp_per_char"]) if a["logp_per_token"]>b["logp_per_token"] else None
+        vec=None
+        if p is not None:
+            enc=tok(row["good"],return_tensors="pt",return_special_tokens_mask=True)
+            positions=[i for i,v in enumerate(enc.pop("special_tokens_mask")[0].tolist()) if not v]
+            with torch.inference_mode():
+                hidden=model.base_model(**enc,return_dict=True).last_hidden_state
+                vec=pooled(hidden,positions).tolist()
+            if len(vec)!=768: raise ValueError("Teacher hidden size mismatch")
+        targets[row["id"]]=dict(target=p,feature=vec)
+    accepted=sum(v["target"] is not None for v in targets.values())
+    if accepted<8: raise ValueError("Insufficient teacher coverage")
+    cache.write_text(json.dumps(dict(revision=rev,data_sha256=sha(DATA),targets=targets)),encoding="utf-8")
+    print(json.dumps(dict(teacher=name,revision=rev,accepted=accepted,teacher_seconds=time.monotonic()-start,peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)),flush=True)
+
+def supervised(model,tok,row,torch):
+    # Match generation prompt including newline and teach explicit EOS.
+    prefix=tok("Instruction: "+row["prompt"]+"\nResponse:\n",add_special_tokens=False)["input_ids"]
+    target=tok(row["good"],add_special_tokens=False)["input_ids"]
+    if tok.eos_token_id is None: raise ValueError("No EOS token")
+    target=target+[tok.eos_token_id]
+    if not prefix or len(prefix)+len(target)>256: raise ValueError("Training context budget")
+    ids=torch.tensor([prefix+target],dtype=torch.long)
+    # Project only target positions (and final unused token), not the full prompt.
+    logits=model(input_ids=ids,use_cache=False,return_dict=True,logits_to_keep=len(target)+1).logits[0,:-1].float()
+    loss=torch.nn.functional.cross_entropy(logits,ids[0,len(prefix):])
+    return loss,len(prefix)+len(target),len(target)
+
+def raw_score(model,tok,text,torch,with_feature=False):
+    # Same causal score and normalization as the prior G0 pair test.
+    enc=tok(text,return_tensors="pt",return_special_tokens_mask=True)
+    positions=[i for i,v in enumerate(enc.pop("special_tokens_mask")[0].tolist()) if not v]
+    pos=[i for i in positions if i>0]
+    if not pos or enc["input_ids"].shape[1]>96: raise ValueError("Pair context budget")
+    out=model(**enc,use_cache=False,return_dict=True,output_hidden_states=with_feature)
+    logits=out.logits[0,[i-1 for i in pos]].float()
+    losses=torch.nn.functional.cross_entropy(logits,enc["input_ids"][0,pos],reduction="none")
+    vec=pooled(out.hidden_states[-1],positions) if with_feature else None
+    return -losses.sum()/len(text),vec,int(enc["input_ids"].shape[1])
+
+def evaluation(model,tok,torch):
+    original=evaluate(model,tok,torch)
+    results=[]
+    for row in read(DEV):
+        a=assess(row["a"],tok,model,False,torch)
+        b=assess(row["b"],tok,model,False,torch)
+        results.append(dict(id=row["id"],domain=row["domain"],answer=row["answer"],
+            char_prediction="a" if a["logp_per_char"]>b["logp_per_char"] else "b",
+            token_prediction="a" if a["logp_per_token"]>b["logp_per_token"] else "b"))
+    writing=[]
+    with torch.inference_mode():
+        for prompt in WRITING:
+            inp=tok("Instruction: "+prompt+"\nResponse:\n",return_tensors="pt")
+            n=inp["input_ids"].shape[1]
+            out=model.generate(**inp,max_new_tokens=96,do_sample=False)
+            writing.append(dict(prompt=prompt,output=tok.decode(out[0,n:],skip_special_tokens=True),tokens=int(out.shape[1]-n)))
+    return dict(original=original,new_dev_char_correct=sum(r["answer"]==r["char_prediction"] for r in results),
+        new_dev_token_correct=sum(r["answer"]==r["token_prediction"] for r in results),new_dev_total=len(results),
+        new_dev_pairs=results,writing=writing,native_writing_qualified=False)
+
+def train(root,arm,cache):
+    import torch
+    tok,model,name,rev=load("qwen35",root)
+    rows=read(DATA)
+    if len(rows)!=44 or len({r["id"] for r in rows})!=44: raise ValueError("Training inventory")
+    excluded={r[k] for r in read(OLD)+read(DEV) for k in ("a","b")}
+    if any(r["good"] in excluded or r.get("bad") in excluded or r["prompt"] in WRITING for r in rows):
+        raise ValueError("Exact dev overlap")
+    payload=json.loads(cache.read_text())
+    if payload["revision"]!=MODELS["sea300"][1] or payload["data_sha256"]!=sha(DATA): raise ValueError("Cache mismatch")
+    before=evaluation(model,tok,torch)
+    print(json.dumps(dict(phase="before",arm=arm,result=before),ensure_ascii=False),flush=True)
+    torch.manual_seed(42)
+    count=inject_ffn_lora(model)
+    params=[p for p in model.parameters() if p.requires_grad]
+    initial=[p.detach().clone() for p in params]
+    # Projection discarded at inference. Isolate its contribution with matched arms.
+    projection=torch.nn.Linear(1024,768) if arm=="feature" else None
+    optparams=params+([] if projection is None else list(projection.parameters()))
+    optim=torch.optim.AdamW(optparams,lr=5e-5,weight_decay=0)
+    random.Random(42).shuffle(rows)
+    start=time.monotonic()
+    steps=tokens=supervised_tokens=kd_steps=feature_steps=0
+    model.train()
+    for row in rows:
+        if time.monotonic()-start>900: break
+        tick=time.monotonic()
+        optim.zero_grad(set_to_none=True)
+        sft,n,t=supervised(model,tok,row,torch)
+        if not torch.isfinite(sft): raise ValueError("Nonfinite supervised loss")
+        sft_value=float(sft.detach())
+        # Release the supervised graph before computing pair graphs.
+        sft.backward()
+        del sft
+        p=payload["targets"].get(row["id"],{}).get("target")
+        rank_value=feature_value=None
+        if p is not None:
+            good,vec,ng=raw_score(model,tok,row["good"],torch,projection is not None)
+            bad,_,nb=raw_score(model,tok,row["bad"],torch)
+            rank=preference_loss(good,bad,p)
+            loss=.3*rank
+            rank_value=float(rank.detach())
+            if projection is not None:
+                target=torch.tensor(payload["targets"][row["id"]]["feature"],dtype=torch.float32)
+                align=feature_alignment(projection(vec),target)
+                loss=loss+.05*align
+                feature_value=float(align.detach())
+                feature_steps+=1
+            if not torch.isfinite(loss): raise ValueError("Nonfinite distillation loss")
+            loss.backward()
+            del loss,rank,good,bad,vec
+            n+=ng+nb
+            kd_steps+=1
+        if any(p.grad is None or not torch.isfinite(p.grad).all() for p in params): raise ValueError("Invalid adapter gradients")
+        norm=torch.nn.utils.clip_grad_norm_(optparams,1.0,error_if_nonfinite=True)
+        optim.step()
+        steps+=1
+        tokens+=n
+        supervised_tokens+=t
+        print(json.dumps(dict(step=steps,id=row["id"],sft_loss=sft_value,rank_loss=rank_value,feature_loss=feature_value,gradient_norm=float(norm),processed_tokens=n,seconds=time.monotonic()-tick)),flush=True)
+    elapsed=time.monotonic()-start
+    changed=sum(int(not torch.equal(a.detach(),b)) for a,b in zip(params,initial))
+    if not steps or not changed or not kd_steps or (projection is not None and not feature_steps): raise ValueError("No verified update")
+    after=evaluation(model,tok,torch)
+    print(json.dumps(dict(status="v2_micro_evidence_only",arm=arm,model=name,revision=rev,trainable_adapter_parameters=count,training_only_projection_parameters=0 if projection is None else sum(p.numel() for p in projection.parameters()),changed_adapter_tensors=changed,steps=steps,planned_steps=len(rows),teacher_steps=kd_steps,feature_steps=feature_steps,processed_training_tokens=tokens,supervised_target_tokens=supervised_tokens,train_seconds=elapsed,processed_tokens_per_second=tokens/elapsed,peak_process_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,data_sha256=sha(DATA),dev_sha256=sha(DEV),before=before,after=after,quality_qualified=False,memory_qualified=False,weights_published=False),ensure_ascii=False,indent=2),flush=True)
+    if steps!=len(rows): raise RuntimeError("Incomplete matched-step pilot")
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("mode",choices=["teacher","rank","feature"])
+    p.add_argument("root",type=Path)
+    p.add_argument("--cache",type=Path,required=True)
+    a=p.parse_args()
+    if a.mode=="teacher": teacher_cache(a.root,a.cache)
+    else: train(a.root,a.mode,a.cache)
+
+if __name__=="__main__":
+    main()

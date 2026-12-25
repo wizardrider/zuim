@@ -18,7 +18,7 @@ Start with a frozen backbone and train task-specific projections, then compare L
 The target native runtime loads one backbone and executes only the selected head. A generic quantized LLM runtime may not expose the exact features required by custom heads; verify export parity before calling it supported. A file size is not a RAM measurement. Bound input and batch sizes, measure peak isolated service memory, and reject oversized requests. Embedding-space identifiers bind artifacts, tokenization, pooling, purpose and dimensions; different spaces must not share a vector index silently.
 
 ## References
-- [Qwen3.5-0.8B model card](https://huggingface.co/Qwen/Qwen3.5-0.8B)
+- [Qwen3.5-0.8B model card](https://huggingface.co/Qwen/Qwen3.5-0.8B-Base)
 - [SEA-LION project](https://docs.sea-lion.ai/)
 - [Qwen3 Embedding](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
 - [LoRA](https://arxiv.org/abs/2106.09685)
