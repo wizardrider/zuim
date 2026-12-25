@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "status": "synthetic_micro_pilot_only",
+  "model": "Qwen/Qwen3.5-0.8B",
+  "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+  "dataset_sha256": "8d76b748c91495dba4e9bde042ae797c5b3b5df89531284e38a1fcfc3602e776",
+  "evaluation_sha256": "4c86ba3213364c1d8e8a19a2ed320acaf6b385a006c56a9ba264e92ce7ca4311",
+  "gpu": "Tesla T4",
+  "precision": "fp32",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.15.0",
+  "unique_rows": 56,
+  "unique_tokens": 4834,
+  "processed_tokens": 9981,
+  "supervised_tokens": 3598,
+  "steps": 117,
+  "seconds": 86.612614388,
+  "tokens_per_second": 115.23725580303979,
+  "trainable_parameters": 2654208,
+  "changed_adapter_tensors": 144,
+  "peak_allocated_bytes": 5864412672,
+  "peak_reserved_bytes": 7109345280,
+  "objective": {
+    "historical": {
+      "before": 1,
+      "after": 6,
+      "total": 12
+    },
+    "holdout": {
+      "before": 4,
+      "after": 7,
+      "total": 12
+    },
+    "combined": {
+      "before": 5,
+      "after": 13,
+      "total": 24
+    }
+  },
+  "eos": {
+    "before": 14,
+    "after": 32,
+    "total": 32
+  },
+  "generated_tokens": {
+    "before": 2212,
+    "after": 524
+  },
+  "regressions": [
+    "historical software s1",
+    "holdout semantic h9"
+  ],
+  "teacher_used": false,
+  "native_human_reviewed": false,
+  "quality_qualified": false,
+  "memory_qualified": false,
+  "weights_published": false,
+  "optimizer_state_saved": false,
+  "checkpoint_sha256": "e294c84fe51637cc384680ab49f594f4bdfba65f00a25cd53e4e72694e769025",
+  "checkpoint_bytes": 10633488
+}
