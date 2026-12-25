@@ -55,3 +55,12 @@ jobs:
           cat "$RUNNER_TEMP/predictions.metadata.json"
           cat "$RUNNER_TEMP/predictions.jsonl"
           python -m zuim.screening datasets/g0_public_smoke.jsonl "$RUNNER_TEMP/predictions.jsonl"
+      - name: Separate constrained Base knowledge diagnostic
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python -m zuim.screening_runner "$RUNNER_TEMP/zuim-base" "$RUNNER_TEMP/zuim-manifest.json" datasets/g0_public_smoke.jsonl "$RUNNER_TEMP/choices.jsonl" --limit 7 --threads 2 --choice-likelihood
+          cat "$RUNNER_TEMP/choices.metadata.json"
+          cat "$RUNNER_TEMP/choices.jsonl"
+          python -m zuim.screening datasets/g0_public_smoke.jsonl "$RUNNER_TEMP/choices.jsonl"
