@@ -1,14 +1,20 @@
 {
   "status": "experimental_unqualified",
-  "foundation_candidate": "Qwen/Qwen3.5-0.8B",
+  "foundation_candidate": "Qwen/Qwen3.5-0.8B-Base",
   "foundation_revision": null,
   "hidden_size": 1024,
   "embedding_dimension": 384,
   "preferred_peak_ram_mib": 1024,
   "upper_peak_ram_mib": 2048,
   "max_head_parameters": 5000000,
-  "primary_languages": ["my", "en"],
+  "primary_languages": [
+    "my",
+    "en"
+  ],
   "production_enabled": false,
   "public_weight_release_enabled": false,
-  "paid_compute_allowed": false
+  "paid_compute_allowed": false,
+  "fallback_candidate": "openbmb/MiniCPM5-1B-Base",
+  "quality_reference": "Qwen/Qwen2.5-1.5B",
+  "max_total_deployed_parameters": 1500000000
 }

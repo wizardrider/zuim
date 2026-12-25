@@ -1,0 +1,8 @@
+{"id":"public-my-01","domain":"burmese","kind":"choice","prompt":"မှန်ကန်သော စာလုံးပေါင်းကို ရွေးပါ။","options":["အောင်မြင်မှူ","အောင်မြင်မှု","အောင်မြင်မူ","အောင်မြင်မူး"],"answer":"B"}
+{"id":"public-sw-01","domain":"software","kind":"choice","prompt":"Which method normally reads a resource in REST?","options":["DELETE","PATCH","GET","PUT"],"answer":"C"}
+{"id":"public-sec-01","domain":"cybersecurity","kind":"choice","prompt":"What should a service do when authorization fails?","options":["Grant access","Deny access","Reveal credentials","Disable logs"],"answer":"B"}
+{"id":"public-sem-01","domain":"semantic","kind":"choice","prompt":"Which pair is closest in meaning?","options":["car and automobile","cold and hot","file and ocean","left and right"],"answer":"A"}
+{"id":"public-biz-01","domain":"business","kind":"choice","prompt":"Revenue is 100 and cost is 80. What is profit before other expenses?","options":["80","180","100","20"],"answer":"D"}
+{"id":"public-auto-01","domain":"automation","kind":"choice","prompt":"A user asks to find remote jobs. Which read-only operation matches?","options":["delete account","search jobs","send payment","publish listing"],"answer":"B"}
+{"id":"public-know-01","domain":"knowledge","kind":"choice","prompt":"A document says delivery is Tuesday. Which day is stated?","options":["Monday","Friday","Tuesday","Sunday"],"answer":"C"}
+{"id":"public-my-02","domain":"burmese","kind":"human_review","prompt":"ဆော့ဖ်ဝဲကို ပုံမှန်မွမ်းမံသင့်သည့် အကြောင်းရင်းကို မြန်မာလို ဝါကျသုံးကြောင်းဖြင့် ရှင်းပြပါ။","rubric":"Native reviewer: spelling, grammar, naturalness and technical correctness. No automated grade."}
