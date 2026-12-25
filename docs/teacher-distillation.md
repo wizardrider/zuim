@@ -1,0 +1,11 @@
+# Offline teacher adapters and similarity distillation
+
+Candidates: [SEA-LION ModernBERT Embedding 300M](https://huggingface.co/aisingapore/SEA-LION-ModernBERT-Embedding-300M) and [Qwen3 Embedding 0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B). Their published Sentence Transformers examples use different prompts. SEA-LION uses STS for symmetric similarity; Qwen uses an explicit query prompt for asymmetric retrieval. The adapter separates similarity, query and document roles. The named SEA-LION Retrieval prompt must be verified in the approved snapshot.
+
+Install a reviewed compatible Sentence Transformers release separately; the ordinary runtime does not require this training dependency. No network download is performed by this adapter. Use local immutable snapshots, reviewed licenses, trusted manifest SHA-256 and the full file inventory format described in the foundation qualification guide, substituting the appropriate teacher model identity. Copy regular files rather than symlinked cache contents. Only the standard transformer/pooling/normalize module stack is accepted; a different stack requires review. Actual snapshot compatibility and dependency locking are pending.
+
+Encode training examples with one teacher at a time, persist reviewed offline evidence separately, then release its model before loading the next teacher. Pass matching row IDs and dataset SHA-256 with each teacher batch. Verify that each row belongs to the admitted training split before building the batch; the batch fields alone are not authorization or provenance proof. Never use test rows to select teacher weights or train.
+
+The student learns a weighted average of KL divergences between its neighbor distribution and each teacher's independent cosine-similarity distribution. Teacher and student vector dimensions may differ. No direct vector averaging, parameter merging or teacher inference in production. The current loss supports symmetric embeddings only; asymmetric retrieval distillation requires a separate paired objective.
+
+The tests use synthetic tensors and fixture files. No real teacher weights, corpus, accuracy results or release qualification are included. Source-catalog admission, licensed corpus review, safe evidence persistence, actual frozen feature extraction and real-model smoke tests remain prerequisites.
