@@ -1,0 +1,87 @@
+name: G0 Qwen cache isolation and constrained CPU stability
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/g0-qwen-cache-isolation.yml'
+      - 'scripts/g0_cache_isolation.py'
+      - 'datasets/g0_cache_isolation.jsonl'
+permissions:
+  contents: read
+concurrency:
+  group: g0-cache-isolation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    if: github.repository == 'wizardrider/zuim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/g0-qwen-cache-isolation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ablation, regression, stress-q4, stress-q8]
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      CUDA_VISIBLE_DEVICES: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          set -euo pipefail
+          python -m pip install 'huggingface-hub==1.33.0'
+          curl --fail --location --max-time 120 -o /tmp/llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13501/llama-b13501-bin-ubuntu-x64.tar.gz
+          echo '992741bbf35f20319515fa5d269d194157ae29213f2e7c9a87d64d4cfcafccf9  /tmp/llama.tar.gz' | sha256sum -c -
+          mkdir /tmp/llama-native
+          tar -xzf /tmp/llama.tar.gz -C /tmp/llama-native
+          lscpu
+          python -m py_compile scripts/g0_cache_isolation.py
+      - name: Run independent diagnostic suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          SERVER="$(find /tmp/llama-native -name llama-server -type f | head -1)"
+          if [ -z "$SERVER" ]; then SERVER="$(find /tmp/llama-native -name llama -type f | head -1)"; fi
+          test -n "$SERVER"
+          export LD_LIBRARY_PATH="$(dirname "$SERVER"):${LD_LIBRARY_PATH:-}"
+          "$SERVER" --help > runtime-help.log 2>&1
+          for FLAG in --cache-ram --ctx-checkpoints --no-cache-idle-slots --no-cache-prompt; do
+            grep -q -- "$FLAG" runtime-help.log
+          done
+          case "$SUITE" in
+            ablation)
+              for MODE in default cache-off checkpoints-off bounded; do
+                python scripts/g0_cache_isolation.py qwen35 "$SERVER" "$MODE" ablation | tee "qwen35-$MODE-ablation-report.jsonl"
+              done
+              ;;
+            regression)
+              for MODEL in qwen25 qwen35-q4 qwen35; do
+                python scripts/g0_cache_isolation.py "$MODEL" "$SERVER" bounded regression | tee "$MODEL-bounded-regression-report.jsonl"
+              done
+              ;;
+            stress-q4|stress-q8)
+              MODEL=qwen35
+              if [ "$SUITE" = stress-q4 ]; then MODEL=qwen35-q4; fi
+              # Download and verify before the constrained run. The model and harness both run inside one cgroup.
+              python scripts/g0_cache_isolation.py "$MODEL" "$SERVER" bounded prepare
+              PYTHON="$(command -v python)"
+              sudo systemd-run --scope --quiet --unit="zuim-$SUITE" -p MemoryMax=2147483648 -p MemorySwapMax=0 -- /usr/sbin/runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$PATH" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" HF_HUB_DISABLE_IMPLICIT_TOKEN=1 HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES='' "$PYTHON" scripts/g0_cache_isolation.py "$MODEL" "$SERVER" bounded stress | tee "$MODEL-bounded-stress-report.jsonl"
+              ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache-isolation-${{ matrix.suite }}
+          path: |
+            *-report.jsonl
+            *-generation.log
+            *-embedding.log
+            runtime-help.log
+          retention-days: 7
